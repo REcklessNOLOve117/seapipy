@@ -104,6 +104,7 @@ celerybeat.pid
 # Environments
 .env
 .venv
+.tools/
 env/
 venv/
 ENV/
@@ -120,8 +121,6 @@ venv.bak/
 .mypy_cache/
 .dmypy.json
 dmypy.json
-
-examples/
 
 # Pyre type checker
 .pyre/

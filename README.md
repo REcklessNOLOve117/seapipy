@@ -68,6 +68,38 @@ se_object.save_fe_file("SurfaceEvolverFile")
 sep.command.run_evolver("path/to/SurfaceEvolverFile", "path/to/SurfaceEvolverExecutable")
 ```
 
+### 3D tissues
+
+Three-dimensional tissues use Surface Evolver's `SOAPFILM` representation. Faces carry surface tensions, and each
+closed cell is a body with an oriented list of faces. `Lattice3D` creates a regular cuboid cell grid while sharing
+internal faces between adjacent cells.
+
+```python
+import seapipy as sep
+
+lattice = sep.lattice_3d.Lattice3D(
+    number_cells_x=2,
+    number_cells_y=1,
+    number_cells_z=1,
+    cell_size=(1.0, 1.0, 1.0),
+)
+vertices, edges, faces, cells = lattice.create_cubic_lattice()
+
+se_object = sep.surface_evolver.SurfaceEvolver3D(
+    vertices=vertices,
+    edges=edges,
+    faces=faces,
+    cells=cells,
+    volume_values=lattice.target_volumes(cells),
+)
+se_object.generate_fe_file()
+se_object.save_fe_file("tissue_3d.fe")
+```
+
+The 3D generator validates face planarity and area with the generalized shoelace formula, verifies that every cell is
+a closed two-manifold, and calculates its geometric volume with the divergence theorem. If `volume_values` is omitted,
+the calculated geometric volumes are used as Surface Evolver target volumes.
+
 
 ### How to cite us
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.10809290.svg)](https://doi.org/10.5281/zenodo.10809290)

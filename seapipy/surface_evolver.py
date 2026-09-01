@@ -1,5 +1,9 @@
 from dataclasses import dataclass
 import io
+from math import isfinite
+from typing import Dict, List, Optional, Tuple
+
+from .geometry import is_planar_polygon_3d, polyhedron_volume, shoelace_area_3d
 
 
 @dataclass
@@ -224,3 +228,242 @@ class SurfaceEvolver:
         for eid, tension in new_tensions.items():
             self.fe_file.write(f"set edges density {tension} where original == {abs(eid)}; \n")
         return self.fe_file
+
+
+@dataclass
+class SurfaceEvolver3D:
+    """Generate Surface Evolver SOAPFILM datafiles for closed 3D cells.
+
+    ``faces`` contains oriented edge ids and ``cells`` contains oriented face
+    ids. For every cell, positive or negative face ids must orient each face's
+    right-hand normal out of that cell. Shared faces must consequently appear
+    with opposite signs in their two adjacent cells.
+    """
+
+    vertices: Dict[int, Tuple[float, float, float]]
+    edges: Dict[int, Tuple[int, int]]
+    faces: Dict[int, List[int]]
+    cells: Dict[int, List[int]]
+    volume_values: Optional[Dict[int, float]] = None
+    face_tensions: Optional[Dict[int, float]] = None
+    scale: float = 0.005
+    fixed_scale: bool = True
+    tolerance: float = 1e-9
+
+    def __post_init__(self):
+        if not isfinite(self.scale) or self.scale <= 0:
+            raise ValueError("scale must be a positive finite number")
+        if not isfinite(self.tolerance) or self.tolerance <= 0:
+            raise ValueError("tolerance must be a positive finite number")
+
+        self._face_vertex_ids: Dict[int, List[int]] = {}
+        self.geometric_volumes: Dict[int, float] = {}
+        self._validate_geometry()
+
+        supplied_volumes = {} if self.volume_values is None else dict(self.volume_values)
+        unknown_cells = set(supplied_volumes) - set(self.cells)
+        if unknown_cells:
+            raise ValueError(f"Volume values reference unknown cells: {sorted(unknown_cells)}")
+        self.volume_values = dict(self.geometric_volumes)
+        self.volume_values.update(supplied_volumes)
+        for cell_id, volume in self.volume_values.items():
+            if not isfinite(volume) or volume <= 0:
+                raise ValueError(f"Cell {cell_id} target volume must be positive and finite")
+
+        supplied_tensions = {} if self.face_tensions is None else dict(self.face_tensions)
+        unknown_faces = set(supplied_tensions) - set(self.faces)
+        if unknown_faces:
+            raise ValueError(f"Face tensions reference unknown faces: {sorted(unknown_faces)}")
+        self.face_tensions = {face_id: 1.0 for face_id in self.faces}
+        self.face_tensions.update(supplied_tensions)
+        for face_id, tension in self.face_tensions.items():
+            if not isfinite(tension) or tension < 0:
+                raise ValueError(f"Face {face_id} tension must be non-negative and finite")
+
+        self.fe_file = io.StringIO()
+
+    def generate_fe_file(self) -> io.StringIO:
+        """Generate a complete 3D SOAPFILM datafile in memory."""
+        self.fe_file = io.StringIO()
+        self.fe_file.write("SPACE_DIMENSION 3\n")
+        self.fe_file.write("SOAPFILM\n")
+        fixed = " FIXED" if self.fixed_scale else ""
+        self.fe_file.write(f"SCALE {self._number(self.scale)}{fixed}\n\n")
+
+        self.fe_file.write("vertices\n")
+        for vertex_id in sorted(self.vertices):
+            coordinates = " ".join(self._number(value) for value in self.vertices[vertex_id])
+            self.fe_file.write(f"{vertex_id}   {coordinates}\n")
+
+        self.fe_file.write("\nedges\n")
+        for edge_id in sorted(self.edges):
+            start, end = self.edges[edge_id]
+            self.fe_file.write(f"{edge_id}   {start} {end}\n")
+
+        self.fe_file.write("\nfaces\n")
+        for face_id in sorted(self.faces):
+            edge_loop = " ".join(str(edge_id) for edge_id in self.faces[face_id])
+            tension = self._number(self.face_tensions[face_id])
+            self.fe_file.write(f"{face_id}   {edge_loop}   tension {tension}\n")
+
+        self.fe_file.write("\nbodies\n")
+        for cell_id in sorted(self.cells):
+            face_list = " ".join(str(face_id) for face_id in self.cells[cell_id])
+            target = self._number(self.volume_values[cell_id])
+            self.fe_file.write(f"{cell_id}   {face_list}   VOLUME {target}\n")
+
+        self.fe_file.write("\nread\n\n")
+        self.fe_file.write("autorecalc on\n")
+        self.fe_file.write("gravity off\n")
+        self.fe_file.write("ii := 0;\n")
+        return self.fe_file
+
+    def add_refining_triangulation(self, how_many: int = 1) -> io.StringIO:
+        if how_many < 1:
+            raise ValueError("how_many must be at least 1")
+        self.fe_file.write(f"r {how_many};\n")
+        return self.fe_file
+
+    def change_scale(self, new_scale: float) -> io.StringIO:
+        if not isfinite(new_scale) or new_scale <= 0:
+            raise ValueError("new_scale must be a positive finite number")
+        self.fe_file.write(f"scale := {self._number(new_scale)};\n")
+        return self.fe_file
+
+    def evolve_system(self, steps: int = 1) -> io.StringIO:
+        if steps < 1:
+            raise ValueError("steps must be at least 1")
+        self.fe_file.write(f"g {steps};\n")
+        return self.fe_file
+
+    def change_face_tensions(self, new_tensions: Dict[int, float]) -> io.StringIO:
+        """Append commands that change SOAPFILM surface tensions by face id."""
+        for face_id, tension in new_tensions.items():
+            if abs(face_id) not in self.faces:
+                raise ValueError(f"Unknown face id: {face_id}")
+            if not isfinite(tension) or tension < 0:
+                raise ValueError("Face tension must be non-negative and finite")
+            self.fe_file.write(
+                f"set facets tension {self._number(tension)} "
+                f"where original == {abs(face_id)};\n"
+            )
+        return self.fe_file
+
+    def save_one_step(self, output_directory: str, file_name: str) -> io.StringIO:
+        self.fe_file.write(
+            f'ff := sprintf "{output_directory}/{file_name}%d.dmp",ii; dump ff; ii+=1;\n'
+        )
+        return self.fe_file
+
+    def save_fe_file(self, file_name: str) -> bool:
+        """Write the generated datafile and a final quit command to disk."""
+        content = self.fe_file.getvalue()
+        if not content:
+            raise RuntimeError("generate_fe_file() must be called before saving")
+        if not content.rstrip().endswith("q;"):
+            content = f"{content}q;\n"
+        with open(file_name, mode="w", encoding="utf-8", newline="\n") as output:
+            output.write(content)
+        return True
+
+    def _validate_geometry(self):
+        self._validate_ids(self.vertices, "Vertex")
+        self._validate_ids(self.edges, "Edge")
+        self._validate_ids(self.faces, "Face")
+        self._validate_ids(self.cells, "Cell")
+
+        for vertex_id, coordinates in self.vertices.items():
+            if len(coordinates) != 3 or any(not isfinite(value) for value in coordinates):
+                raise ValueError(f"Vertex {vertex_id} must have three finite coordinates")
+
+        for edge_id, endpoints in self.edges.items():
+            if len(endpoints) != 2 or endpoints[0] == endpoints[1]:
+                raise ValueError(f"Edge {edge_id} must join two distinct vertices")
+            missing = set(endpoints) - set(self.vertices)
+            if missing:
+                raise ValueError(f"Edge {edge_id} references unknown vertices: {sorted(missing)}")
+
+        for face_id, edge_ids in self.faces.items():
+            vertex_ids = self._ordered_face_vertices(face_id, edge_ids)
+            coordinates = [self.vertices[vertex_id] for vertex_id in vertex_ids]
+            if not is_planar_polygon_3d(coordinates, tolerance=self.tolerance):
+                raise ValueError(f"Face {face_id} is degenerate or non-planar")
+            if shoelace_area_3d(coordinates) <= self.tolerance:
+                raise ValueError(f"Face {face_id} has zero area")
+            self._face_vertex_ids[face_id] = vertex_ids
+
+        face_incidence: Dict[int, List[int]] = {face_id: [] for face_id in self.faces}
+        for cell_id, face_ids in self.cells.items():
+            if len(face_ids) < 4:
+                raise ValueError(f"Cell {cell_id} needs at least four faces")
+
+            polygons = []
+            edge_incidence: Dict[Tuple[int, int], int] = {}
+            for oriented_face_id in face_ids:
+                face_id = abs(oriented_face_id)
+                if face_id not in self.faces:
+                    raise ValueError(f"Cell {cell_id} references unknown face {oriented_face_id}")
+                face_incidence[face_id].append(oriented_face_id)
+
+                vertex_ids = list(self._face_vertex_ids[face_id])
+                if oriented_face_id < 0:
+                    vertex_ids.reverse()
+                polygons.append([self.vertices[vertex_id] for vertex_id in vertex_ids])
+                for index, start in enumerate(vertex_ids):
+                    end = vertex_ids[(index + 1) % len(vertex_ids)]
+                    key = tuple(sorted((start, end)))
+                    edge_incidence[key] = edge_incidence.get(key, 0) + 1
+
+            invalid_edges = [edge for edge, count in edge_incidence.items() if count != 2]
+            if invalid_edges:
+                raise ValueError(f"Cell {cell_id} is not a closed two-manifold")
+
+            volume = polyhedron_volume(polygons, signed=True)
+            if volume <= self.tolerance:
+                raise ValueError(f"Cell {cell_id} faces are inward or enclose zero volume")
+            self.geometric_volumes[cell_id] = volume
+
+        for face_id, orientations in face_incidence.items():
+            if len(orientations) > 2:
+                raise ValueError(f"Face {face_id} belongs to more than two cells")
+            if len(orientations) == 2 and orientations[0] * orientations[1] > 0:
+                raise ValueError(f"Shared face {face_id} must have opposite cell orientations")
+
+    def _ordered_face_vertices(self, face_id: int, edge_ids: List[int]) -> List[int]:
+        if len(edge_ids) < 3:
+            raise ValueError(f"Face {face_id} needs at least three edges")
+
+        ordered_vertices = []
+        for oriented_edge_id in edge_ids:
+            edge_id = abs(oriented_edge_id)
+            if edge_id not in self.edges:
+                raise ValueError(f"Face {face_id} references unknown edge {oriented_edge_id}")
+            start, end = self.edges[edge_id]
+            if oriented_edge_id < 0:
+                start, end = end, start
+
+            if not ordered_vertices:
+                ordered_vertices.extend((start, end))
+            else:
+                if ordered_vertices[-1] != start:
+                    raise ValueError(f"Face {face_id} edges do not form an ordered loop")
+                ordered_vertices.append(end)
+
+        if ordered_vertices[-1] != ordered_vertices[0]:
+            raise ValueError(f"Face {face_id} edge loop is not closed")
+        vertex_ids = ordered_vertices[:-1]
+        if len(set(vertex_ids)) != len(vertex_ids):
+            raise ValueError(f"Face {face_id} repeats a vertex")
+        return vertex_ids
+
+    @staticmethod
+    def _validate_ids(elements: Dict[int, object], label: str):
+        if not elements:
+            raise ValueError(f"{label} collection cannot be empty")
+        invalid = [element_id for element_id in elements if not isinstance(element_id, int) or element_id <= 0]
+        if invalid:
+            raise ValueError(f"{label} ids must be positive integers: {invalid}")
+
+    @staticmethod
+    def _number(value: float) -> str:
+        return format(float(value), ".12g")
