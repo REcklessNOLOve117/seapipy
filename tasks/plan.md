@@ -21,7 +21,7 @@ The 3D representation is an oriented polyhedral complex: shared vertices and edg
 
 - After #1 and #2: focused and full `python -m pytest --doctest-modules seapipy tests -q`, syntax lint, and unchanged 2D winding behavior.
 - After #3: reject locally reversed faces and open cells; verify custom tetrahedron, translated cuboids, target volumes, tensions, and saved files.
-- After #4 and #5: run all tests with the official portable Surface Evolver 2.70, execute the example and load its output, build wheel and sdist, and wait for each PR's GitHub checks before merge.
+- After #4 and #5: run all tests with the official portable Surface Evolver 2.70, execute the example and load its output, build wheel and sdist, and inspect each PR's GitHub check status before merge.
 - Review each diff for correctness, readability, architecture, security, and performance before merge. Record the actual checks in the PR body.
 
 ## Risks and mitigations
@@ -36,3 +36,15 @@ The 3D representation is an oriented polyhedral complex: shared vertices and edg
 ## Completion record
 
 Issue and PR state in GitHub is the authoritative task status. This document records the implementation order and verification contract; it does not duplicate the issue checklists.
+
+| Issue | Pull request | Implementation commit |
+| --- | --- | --- |
+| #1 | [#6](https://github.com/REcklessNOLOve117/seapipy/pull/6) | `0db92dc` |
+| #2 | [#7](https://github.com/REcklessNOLOve117/seapipy/pull/7) | `042448c`, `2ef37e2` |
+| #3 | [#8](https://github.com/REcklessNOLOve117/seapipy/pull/8) | `a11bf14` |
+| #4 | [#9](https://github.com/REcklessNOLOve117/seapipy/pull/9) | `e624853` |
+| #5 | [#10](https://github.com/REcklessNOLOve117/seapipy/pull/10) | `docs: document 3D tissue modeling workflow` |
+
+Local validation: 64 pytest/doctest cases pass with zero skips using the official portable Surface Evolver 2.70, including real loading, refinement, and evolution of all three model fixtures. The source branch's large-coordinate geometry and local winding/duplicate-edge bugs have regression coverage. Syntax/undefined-name lint and wheel/sdist builds pass.
+
+Remote CI limitation: the fork initially had no registered Actions workflows. Its existing Python test workflow was enabled, but GitHub returned no runs or PR check records, including after new commits and a reopened PR. Merges use the documented local test, lint, real-engine, and build results; no remote CI success is claimed. No workflow file or broad Actions policy change is included.

@@ -68,6 +68,73 @@ se_object.save_fe_file("SurfaceEvolverFile")
 sep.command.run_evolver("path/to/SurfaceEvolverFile", "path/to/SurfaceEvolverExecutable")
 ```
 
+### 3D tissues
+
+Three-dimensional tissues use Surface Evolver's `SOAPFILM` representation. Faces carry surface tensions, and each
+closed cell is a body with an oriented list of faces. `Lattice3D` creates a regular cuboid cell grid while sharing
+internal faces between adjacent cells.
+
+```python
+import seapipy as sep
+
+lattice = sep.lattice_3d.Lattice3D(
+    number_cells_x=2,
+    number_cells_y=1,
+    number_cells_z=1,
+    cell_size=(1.0, 1.0, 1.0),
+)
+vertices, edges, faces, cells = lattice.create_cubic_lattice()
+
+se_object = sep.surface_evolver.SurfaceEvolver3D(
+    vertices=vertices,
+    edges=edges,
+    faces=faces,
+    cells=cells,
+    volume_values=lattice.target_volumes(cells),
+)
+se_object.generate_fe_file()
+se_object.save_fe_file("tissue_3d.fe")
+```
+
+The 3D generator validates face planarity and area with the generalized shoelace formula, checks closed cell boundaries
+with consistently oriented edges, and calculates geometric volume with the divergence theorem. If `volume_values` is omitted,
+the calculated geometric volumes are used as Surface Evolver target volumes.
+
+Set `origin=(x, y, z)` on `Lattice3D` to position the grid. Supply `face_tensions={face_id: tension}` to
+`SurfaceEvolver3D` to override the default unit surface tension on selected faces. Target volumes must be positive;
+tensions must be non-negative. Both must be finite. To append simulation commands after generating the file, use
+`add_refining_triangulation(how_many=1)`, `evolve_system(steps=1)`, and `change_face_tensions({face_id: tension})`
+before saving.
+
+For custom polyhedra, call `sep.lattice_3d.build_polyhedral_complex(vertices, cell_faces)`. Vertex IDs and cell IDs are
+positive integers. Each face in `cell_faces[cell_id]` is an ordered vertex loop whose right-hand normal points out of
+the cell. The builder deduplicates shared edges and faces and returns the same four dictionaries as `Lattice3D`.
+Faces reference signed edge IDs; cells reference signed face IDs. Adjacent cells use opposite signs for a shared face.
+The writer rejects open boundaries, inconsistent winding, non-planar faces, and non-positive cell volumes.
+Input must describe simple planar faces and valid, non-self-intersecting cells; intersection detection, periodic
+boundaries, curved faces, and automatic 3D Voronoi generation are outside this API.
+
+From a checkout, install the package and run the two-cell example:
+
+```shell
+python -m pip install -e ".[test]"
+python examples/generate_3d_tissue.py
+python -m pytest --doctest-modules seapipy tests -q
+```
+
+The example writes `tissue_3d.fe` in the working directory. Open it with Surface Evolver to inspect or evolve the tissue.
+The integration tests discover `evolver` on PATH or a portable copy at
+`.tools/surface-evolver-2.70/runtime/evolver.exe`. To select another installation in PowerShell:
+
+```powershell
+$env:EVOLVER_EXECUTABLE = 'C:\path\to\evolver.exe'
+python -m pytest tests/test_surface_evolver_integration.py -q
+```
+
+On Linux/macOS, set `EVOLVER_EXECUTABLE=/path/to/evolver` before the same pytest command. Without an executable,
+these three integration cases are skipped; the geometry, topology, and writer tests still run. With an executable,
+the tests load a cube, two adjacent cells, and a tetrahedron, refine their meshes, and run an evolution step.
+
 
 ### How to cite us
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.10809290.svg)](https://doi.org/10.5281/zenodo.10809290)
