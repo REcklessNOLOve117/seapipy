@@ -122,7 +122,9 @@ venv.bak/
 .dmypy.json
 dmypy.json
 
-examples/
+examples/*
+!examples/generate_3d_tissue.py
+tissue_3d.fe
 
 # Pyre type checker
 .pyre/
