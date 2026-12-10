@@ -3,6 +3,8 @@ import numpy as np
 import scipy.spatial as spatial
 from copy import deepcopy
 
+from .geometry import shoelace_area_2d
+
 
 @dataclass
 class Lattice:
@@ -322,6 +324,6 @@ class Lattice:
         :param vertices: Dictionary of vertices in the system
         :return: Area of the polygon. Positive number indicates clockwise orientation, negative number counterclockwise.
         """
-        x = [vertices[i][0] for i in cell_vertices]
-        y = [vertices[i][1] for i in cell_vertices]
-        return 0.5 * (np.dot(x, np.roll(y, 1)) - np.dot(y, np.roll(x, 1)))
+        points = [vertices[vertex_id] for vertex_id in cell_vertices]
+        # Preserve the historical SeapiPy convention: clockwise is positive.
+        return -shoelace_area_2d(points, signed=True)
