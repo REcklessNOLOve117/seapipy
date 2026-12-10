@@ -103,3 +103,15 @@ def test_lattice_rejects_invalid_dimensions_and_coordinates(options):
 def test_polyhedral_builder_rejects_invalid_face_vertices(face):
     with pytest.raises(ValueError):
         build_polyhedral_complex({1: (0, 0, 0), 2: (1, 0, 0), 3: (0, 1, 0)}, {1: [face]})
+
+
+def test_cuboid_faces_point_outward():
+    import numpy as np
+
+    vertices, edges, faces, cells = Lattice3D(1, 1, 1).create_cubic_lattice()
+    center = np.array([0.5, 0.5, 0.5])
+    for face_id in cells[1]:
+        edge_ids = faces[face_id]
+        points = np.array([vertices[edges[abs(edge)][0 if edge > 0 else 1]] for edge in edge_ids])
+        normal = np.cross(points[1] - points[0], points[2] - points[1])
+        assert np.dot(normal, points.mean(axis=0) - center) > 0
