@@ -1,11 +1,11 @@
 # CI/CD implementation plan for the seapipy fork
 
 Date: 2026-12-16 (Asia/Hong_Kong)
-Status: approved implementation baseline, tracked in [#12](https://github.com/REcklessNOLOve117/seapipy/issues/12); workflow implementation is pending.
+Status: baseline implemented in [PR #15](https://github.com/REcklessNOLOve117/seapipy/pull/15), tracked in [#12](https://github.com/REcklessNOLOve117/seapipy/issues/12); remote acceptance is in progress. Release automation remains planned.
 Target repository: `REcklessNOLOve117/seapipy`, default branch `main`.
 Roadmap: [ForSys-informed 3D platform roadmap](roadmap-forsys-3d.md), work packages R02 and R14.
 
-## Current evidence
+## Preimplementation evidence
 
 - `.github/workflows/python-app.yml` triggers on PRs and main pushes, installs the package, runs flake8/pytest, and attempts Codecov upload. It has no manual trigger or package-build gate, includes an unrelated `--cov=com`, and does not install Evolver.
 - The dedicated engine tests currently skip when the executable is absent. This is useful locally but insufficient for a required engine CI job.
@@ -40,7 +40,7 @@ Implementation details:
 
 1. Merge the reviewed bootstrap workflow, then manually dispatch it from `main`.
 2. Require an actual run URL and complete job results. If dispatch fails or no run is created, inspect that specific response and repository/account restrictions rather than repeatedly toggling settings.
-3. Exercise a PR with a deliberately failing assertion on a temporary branch, verify the check fails, and correct the assertion before merging that PR.
+3. Dispatch the CI branch with `failure_probe=true`, verify its temporary failing assertion makes `unit (3.12)` and `CI gate` fail, then verify a normal run on the final PR revision succeeds before merge.
 4. After successful runs, configure main to require the stable check names and normal PR review policy appropriate to the project.
 
 ## Stage 2: Promote scientific numerical checks (R05/R06)
