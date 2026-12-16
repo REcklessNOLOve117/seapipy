@@ -29,3 +29,6 @@ test = [
 
 [project.urls]
 Homepage = "https://github.com/borgesaugusto/seapipy/"
+
+[tool.pytest.ini_options]
+markers = ["evolver: requires the real Surface Evolver executable"]
