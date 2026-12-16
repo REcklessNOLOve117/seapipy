@@ -15,6 +15,8 @@ The approved execution order is roadmap -> CI baseline -> scale-aware tolerances
 | CI baseline | [#12](https://github.com/REcklessNOLOve117/seapipy/issues/12) | Real PR/main/manual runs, mandatory engine execution, clean wheel install, red/green gate check |
 | Scale-aware tolerances | [#13](https://github.com/REcklessNOLOve117/seapipy/issues/13) | Failing regressions first, correct scaled geometry, existing rejection behavior and CI passing |
 
+Roadmap [PR #14](https://github.com/REcklessNOLOve117/seapipy/pull/14) and CI [PR #15](https://github.com/REcklessNOLOve117/seapipy/pull/15) are merged. The CI acceptance record is in [ci-cd-plan.md](ci-cd-plan.md). The tolerance slice implements local, dimensionless geometry validation and adds scaled-shape regressions; full convergence/state/pressure work in R03-R06 remains planned.
+
 ## Objective
 
 Make seapipy produce reproducible 3D tissue simulations with inspectable geometry, known mechanical parameters, engine-computed pressures, and explicit numerical validity checks. A successful run should produce a dataset another researcher can evaluate, rather than only an Evolver input file or a successful process exit code.
@@ -79,7 +81,7 @@ Every run stores its seed, initial geometry/configuration hashes, code and engin
 
 ### Numerical tolerances and convergence
 
-Define a characteristic length and dimension-aware absolute/relative tolerances for distances, areas, and volumes. The current writer uses one `tolerance` for quantities with different dimensions. A review reproduction accepted a unit cube but rejected a valid cube of side `1e-4` (volume `1e-12`) as inward/zero-volume under defaults. Treat this as an explicit R05 regression to resolve; do not simply reduce one global epsilon.
+Use a local characteristic length with dimensionless relative geometry checks. The original writer compared one absolute `tolerance` with quantities of different dimensions: a unit cube passed while a valid cube of side `1e-4` (volume `1e-12`) was rejected. The #13 fix normalizes faces and cells before validation, preserving returned areas/volumes in the original units. Regression cases span scales `1e-8` through `1e8`; small and large exported cubes are also checked by the real engine. Application-specific absolute resolution policies remain a separate concern.
 
 Separate `execution_success`, `state_valid`, and `converged` in the run result. Reaching a requested iteration count only establishes that the iteration budget was consumed. Define and record volume residuals, a fixed-mesh energy-change window, and an appropriate constrained stationarity measure when supported. An exhausted budget may yield useful valid snapshots but must not be labeled as an equilibrated endpoint.
 

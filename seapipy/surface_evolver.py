@@ -1,9 +1,9 @@
 from dataclasses import dataclass
 import io
-from math import isfinite
+from math import dist, isfinite
 from typing import Dict, List, Optional, Tuple
 
-from .geometry import is_planar_polygon_3d, polyhedron_volume, shoelace_area_3d
+from .geometry import is_planar_polygon_3d, polyhedron_volume
 
 
 @dataclass
@@ -238,6 +238,10 @@ class SurfaceEvolver3D:
     ids. For every cell, positive or negative face ids must orient each face's
     right-hand normal out of that cell. Shared faces must consequently appear
     with opposite signs in their two adjacent cells.
+
+    ``tolerance`` is dimensionless: face distances/areas and cell volumes are
+    checked in locally normalized coordinates. Reported volumes retain the
+    original coordinate units cubed.
     """
 
     vertices: Dict[int, Tuple[float, float, float]]
@@ -388,8 +392,6 @@ class SurfaceEvolver3D:
             coordinates = [self.vertices[vertex_id] for vertex_id in vertex_ids]
             if not is_planar_polygon_3d(coordinates, tolerance=self.tolerance):
                 raise ValueError(f"Face {face_id} is degenerate or non-planar")
-            if shoelace_area_3d(coordinates) <= self.tolerance:
-                raise ValueError(f"Face {face_id} has zero area")
             self._face_vertex_ids[face_id] = vertex_ids
 
         face_incidence: Dict[int, List[int]] = {face_id: [] for face_id in self.faces}
@@ -419,9 +421,19 @@ class SurfaceEvolver3D:
             if any(sum(uses) != 0 for uses in edge_incidence.values()):
                 raise ValueError(f"Cell {cell_id} has inconsistent face orientations")
 
-            volume = polyhedron_volume(polygons, signed=True)
-            if volume <= self.tolerance:
+            origin = polygons[0][0]
+            length = max(dist(origin, point) for polygon in polygons for point in polygon)
+            normalized = [
+                [tuple((value - base) / length for value, base in zip(point, origin))
+                 for point in polygon]
+                for polygon in polygons
+            ]
+            relative_volume = polyhedron_volume(normalized, signed=True)
+            if not isfinite(relative_volume) or relative_volume <= self.tolerance:
                 raise ValueError(f"Cell {cell_id} faces are inward or enclose zero volume")
+            volume = polyhedron_volume(polygons, signed=True)
+            if not isfinite(volume) or volume <= 0:
+                raise ValueError(f"Cell {cell_id} volume is outside the finite numeric range")
             self.geometric_volumes[cell_id] = volume
 
         for face_id, orientations in face_incidence.items():

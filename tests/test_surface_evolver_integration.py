@@ -117,3 +117,25 @@ def test_generated_3d_datafile_loads_in_surface_evolver(
     assert not re.search(r"\b(error|warning)\b", diagnostic, re.IGNORECASE), diagnostic
     assert re.search(rf"\bBodies:\s+{expected_bodies}\b", diagnostic), diagnostic
     assert re.search(r"\b1\.\s+area:.*energy:", diagnostic), diagnostic
+
+
+@pytest.mark.skipif(EVOLVER_EXECUTABLE is None, reason="Surface Evolver is not installed")
+@pytest.mark.parametrize("scale", [1e-4, 1e4])
+def test_scaled_cube_volume_loads_in_real_engine(tmp_path, scale):
+    model = SurfaceEvolver3D(*Lattice3D(1, 1, 1, cell_size=(scale,) * 3).create_cubic_lattice())
+    model.generate_fe_file()
+    model.fe_file.write('printf "CHECK_VOLUME %.17g\\n", body[1].volume;\n')
+    output_path = tmp_path / "scaled_cube.fe"
+    model.save_fe_file(output_path)
+
+    result = subprocess.run(
+        [str(EVOLVER_EXECUTABLE), "-x", "-w", "-Q", str(output_path)],
+        input="q\n", capture_output=True, text=True, timeout=30,
+    )
+    diagnostic = result.stdout + "\n" + result.stderr
+    (tmp_path / "evolver.log").write_text(diagnostic, encoding="utf-8")
+    assert result.returncode == 0, diagnostic
+    assert not re.search(r"\b(error|warning)\b", diagnostic, re.IGNORECASE), diagnostic
+    measured = re.search(r"CHECK_VOLUME\s+(\S+)", diagnostic)
+    assert measured, diagnostic
+    assert float(measured[1]) == pytest.approx(scale ** 3, rel=1e-10, abs=0)

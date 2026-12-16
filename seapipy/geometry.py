@@ -1,5 +1,6 @@
 """Geometry utilities shared by the 2D and 3D tissue builders."""
 
+from math import dist, isfinite
 from typing import Sequence
 
 import numpy as np
@@ -50,8 +51,18 @@ def is_planar_polygon_3d(
     points: Sequence[Sequence[float]],
     tolerance: float = 1e-9,
 ) -> bool:
-    """Return whether all polygon vertices lie in one non-degenerate plane."""
+    """Check planarity using a positive, dimensionless relative tolerance.
+
+    Distances and area are measured after normalizing by the maximum distance
+    from the first vertex. Uniform rescaling therefore preserves the result.
+    """
+    if not isfinite(tolerance) or tolerance <= 0:
+        raise ValueError("tolerance must be a positive finite number")
     array = _points_array(points, dimension=3)
+    length = max(dist(array[0], point) for point in array)
+    if length == 0:
+        return False
+    array = (array - array[0]) / length
     area_vector = shoelace_area_vector_3d(array)
     magnitude = np.linalg.norm(area_vector)
     if magnitude <= tolerance:
