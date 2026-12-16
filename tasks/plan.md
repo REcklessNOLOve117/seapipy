@@ -48,3 +48,7 @@ Issue and PR state in GitHub is the authoritative task status. This document rec
 Local validation: 64 pytest/doctest cases pass with zero skips using the official portable Surface Evolver 2.70, including real loading, refinement, and evolution of all three model fixtures. The source branch's large-coordinate geometry and local winding/duplicate-edge bugs have regression coverage. Syntax/undefined-name lint and wheel/sdist builds pass.
 
 Remote CI limitation: the fork initially had no registered Actions workflows. Its existing Python test workflow was enabled, but GitHub returned no runs or PR check records, including after new commits and a reopened PR. Merges use the documented local test, lint, real-engine, and build results; no remote CI success is claimed. No workflow file or broad Actions policy change is included.
+
+## Follow-up roadmap
+
+The completed integration above is the baseline for the [ForSys-informed 3D platform roadmap](roadmap-forsys-3d.md), proposed on 2026-12-16. The next priority is validated simulation and ground-truth export; its proposed milestones and future issue/PR slices are recorded in that document.
