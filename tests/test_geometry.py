@@ -63,3 +63,26 @@ def test_polyhedron_signed_volume_is_stable_after_translation(offset):
 def test_shoelace_rejects_invalid_polygon_coordinates(points):
     with pytest.raises(ValueError):
         shoelace_area_2d(points)
+
+
+@pytest.mark.parametrize('scale', [1e-8, 1e-4, 1, 1e4, 1e8])
+def test_planarity_is_invariant_under_uniform_rescaling(scale):
+    planar = [(scale * x, scale * y, scale * z)
+              for x, y, z in [(0, 0, 0), (1, 0, 1), (1, 1, 2), (0, 1, 1)]]
+    warped = [(scale * x, scale * y, scale * z)
+              for x, y, z in [(0, 0, 0), (1, 0, 0), (1, 1, 1e-5), (0, 1, 0)]]
+
+    assert is_planar_polygon_3d(planar)
+    assert not is_planar_polygon_3d(warped)
+    assert is_planar_polygon_3d(warped, tolerance=1e-3)
+
+
+@pytest.mark.parametrize('scale', [1e-8, 1e-4, 1, 1e4, 1e8])
+def test_collinear_faces_remain_degenerate_at_every_scale(scale):
+    assert not is_planar_polygon_3d([(0, 0, 0), (scale, 0, 0), (2 * scale, 0, 0)])
+
+
+@pytest.mark.parametrize('tolerance', [0, -1, float('nan'), float('inf')])
+def test_planarity_rejects_invalid_relative_tolerance(tolerance):
+    with pytest.raises(ValueError, match='positive finite'):
+        is_planar_polygon_3d([(0, 0, 0), (1, 0, 0), (0, 1, 0)], tolerance=tolerance)

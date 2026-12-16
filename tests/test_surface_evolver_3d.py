@@ -152,3 +152,46 @@ def test_surface_evolver_3d_supports_command_helpers_and_repeatable_save(tmp_pat
     assert 'set facets tension 2.5 where original == 1;' in text
     assert 'results/step_%d.dmp' in text
     assert 'r 2;' not in model.generate_fe_file().getvalue()
+
+
+@pytest.mark.parametrize('scale', [1e-8, 1e-4, 1, 1e4, 1e8])
+def test_scaled_cuboid_preserves_validity_and_geometric_volume(scale):
+    model = create_model(cell_size=(2 * scale, 3 * scale, 4 * scale),
+                         origin=(10 * scale, -20 * scale, 30 * scale))
+
+    assert model.geometric_volumes[1] == pytest.approx(24 * scale ** 3, rel=1e-12, abs=0)
+    assert model.volume_values[1] == model.geometric_volumes[1]
+    assert 'SPACE_DIMENSION 3' in model.generate_fe_file().getvalue()
+
+
+@pytest.mark.parametrize('scale', [1e-8, 1e-4, 1, 1e4, 1e8])
+def test_scaled_tetrahedron_preserves_validity_and_geometric_volume(scale):
+    vertices = {1: (0, 0, 0), 2: (scale, 0, 0), 3: (0, scale, 0), 4: (0, 0, scale)}
+    topology = build_polyhedral_complex(
+        vertices, {1: [(1, 3, 2), (1, 2, 4), (1, 4, 3), (2, 3, 4)]},
+    )
+
+    model = SurfaceEvolver3D(*topology)
+
+    assert model.geometric_volumes[1] == pytest.approx(scale ** 3 / 6, rel=1e-12, abs=0)
+
+
+@pytest.mark.parametrize('scale', [1e-8, 1e-4, 1, 1e4, 1e8])
+def test_scaled_inward_cell_remains_invalid(scale):
+    vertices, edges, faces, cells = Lattice3D(1, 1, 1, cell_size=(scale,) * 3).create_cubic_lattice()
+    cells[1] = [-face for face in cells[1]]
+
+    with pytest.raises(ValueError, match='faces are inward'):
+        SurfaceEvolver3D(vertices, edges, faces, cells)
+
+
+@pytest.mark.parametrize('scale', [1e-8, 1e-4, 1, 1e4, 1e8])
+def test_scaled_zero_volume_tetrahedron_remains_invalid(scale):
+    vertices = {1: (0, 0, 0), 2: (scale, 0, 0), 3: (0, scale, 0),
+                4: (0.2 * scale, 0.2 * scale, 0)}
+    topology = build_polyhedral_complex(
+        vertices, {1: [(1, 3, 2), (1, 2, 4), (1, 4, 3), (2, 3, 4)]},
+    )
+
+    with pytest.raises(ValueError, match='zero volume'):
+        SurfaceEvolver3D(*topology)

@@ -100,6 +100,13 @@ The 3D generator validates face planarity and area with the generalized shoelace
 with consistently oriented edges, and calculates geometric volume with the divergence theorem. If `volume_values` is omitted,
 the calculated geometric volumes are used as Surface Evolver target volumes.
 
+The 3D writer's `tolerance` (default `1e-9`) is a dimensionless relative geometric threshold. Face planarity/area and
+cell volume checks use each element's local length scale, so changing coordinate units does not turn a valid small
+cell into a zero-volume cell. The same relative convention applies to `geometry.is_planar_polygon_3d`. Areas and
+volumes returned by the geometry/model APIs retain the original coordinate units squared/cubed. Degenerate or
+poorly conditioned elements below the relative threshold are rejected; set a suitable positive finite tolerance
+for the conditioning of your geometry.
+
 Set `origin=(x, y, z)` on `Lattice3D` to position the grid. Supply `face_tensions={face_id: tension}` to
 `SurfaceEvolver3D` to override the default unit surface tension on selected faces. Target volumes must be positive;
 tensions must be non-negative. Both must be finite. To append simulation commands after generating the file, use

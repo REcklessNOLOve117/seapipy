@@ -1,7 +1,7 @@
 # CI/CD implementation plan for the seapipy fork
 
 Date: 2026-12-16 (Asia/Hong_Kong)
-Status: baseline implemented in [PR #15](https://github.com/REcklessNOLOve117/seapipy/pull/15), tracked in [#12](https://github.com/REcklessNOLOve117/seapipy/issues/12); remote acceptance is in progress. Release automation remains planned.
+Status: CI baseline implemented and merged in [PR #15](https://github.com/REcklessNOLOve117/seapipy/pull/15), closing [#12](https://github.com/REcklessNOLOve117/seapipy/issues/12). PR, normal manual, and main runs pass; the negative probe fails as intended. Release automation remains planned.
 Target repository: `REcklessNOLOve117/seapipy`, default branch `main`.
 Roadmap: [ForSys-informed 3D platform roadmap](roadmap-forsys-3d.md), work packages R02 and R14.
 
@@ -70,14 +70,23 @@ Recover from a bad release by retaining immutable source/data checksums and publ
 
 ## Acceptance checklist
 
-- [ ] Manual, PR, and main triggers have real successful run records.
-- [ ] A deliberately failing test produces a failed required check.
-- [ ] The engine job cannot pass by skipping its selected tests.
-- [ ] A built wheel installs and runs outside the source checkout.
-- [ ] Failure artifacts contain enough information to reproduce the failing case.
-- [ ] Supported Python versions and the pinned reference engine/environment are explicit.
-- [ ] A release is tied to an exact validated revision and publishes the same tested distribution bytes.
-- [ ] The inherited PyPI path and fork release path cannot both publish unintentionally.
+- [x] Manual, PR, and main triggers have real successful run records.
+- [x] A deliberately failing test produces a failed required check.
+- [x] The engine job cannot pass by skipping its selected tests.
+- [x] A built wheel installs and runs outside the source checkout.
+- [x] Engine inputs/logs and configuration/version metadata are retained as diagnostic artifacts.
+- [x] Supported Python versions and the pinned reference engine/archive are explicit; a fully locked scientific benchmark environment remains later work.
+- [ ] R14: A release is tied to an exact validated revision and publishes the same tested distribution bytes.
+- [ ] R14: Replace/gate the inherited PyPI path when implementing the fork's release workflow.
+
+## Accepted CI evidence
+
+- [PR run on the final CI revision](https://github.com/REcklessNOLOve117/seapipy/actions/runs/49729449993): lint, Python 3.9-3.12, build/install, engine, and aggregate gate all succeeded.
+- [Normal manual run](https://github.com/REcklessNOLOve117/seapipy/actions/runs/49729636147): every job succeeded.
+- [Merged main push](https://github.com/REcklessNOLOve117/seapipy/actions/runs/49729968441): every job succeeded.
+- [Intentional failure probe](https://github.com/REcklessNOLOve117/seapipy/actions/runs/49729269860): the temporary assertion failed `unit (3.12)` and `CI gate`; all other jobs succeeded.
+- Main requires `CI gate` from the GitHub Actions app, with up-to-date branches and administrator enforcement. Force pushes and deletion are disabled.
+- The compatibility matrix is pinned to Ubuntu 22.04: Ubuntu latest resolved to 26.04 and had no setup-python 3.9 distribution during the initial run.
 
 ## Primary documentation
 
