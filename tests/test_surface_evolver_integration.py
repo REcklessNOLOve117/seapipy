@@ -24,8 +24,12 @@ LOCAL_EVOLVER = (
 
 def _find_evolver():
     configured = os.environ.get("EVOLVER_EXECUTABLE")
-    candidates = [Path(configured)] if configured else []
-    candidates.append(LOCAL_EVOLVER)
+    if configured:
+        path = Path(configured)
+        if not path.is_file():
+            raise pytest.UsageError(f"EVOLVER_EXECUTABLE does not exist: {path}")
+        return path.resolve()
+    candidates = [LOCAL_EVOLVER]
 
     installed = shutil.which("evolver") or shutil.which("evolver.exe")
     if installed:
@@ -35,6 +39,10 @@ def _find_evolver():
 
 
 EVOLVER_EXECUTABLE = _find_evolver()
+if os.environ.get("SEAPIPY_REQUIRE_EVOLVER") == "1" and EVOLVER_EXECUTABLE is None:
+    raise pytest.UsageError("Real-engine CI requires an installed Surface Evolver executable")
+
+pytestmark = pytest.mark.evolver
 
 
 def _cubic_model(number_cells_x=1):
@@ -103,6 +111,7 @@ def test_generated_3d_datafile_loads_in_surface_evolver(
     )
 
     diagnostic = "\n".join((result.stdout, result.stderr)).strip()
+    (tmp_path / "evolver.log").write_text(diagnostic, encoding="utf-8")
     assert result.returncode == 0, diagnostic
     assert re.search(r"Surface Evolver Version \d", diagnostic), diagnostic
     assert not re.search(r"\b(error|warning)\b", diagnostic, re.IGNORECASE), diagnostic

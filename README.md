@@ -136,6 +136,25 @@ these three integration cases are skipped; the geometry, topology, and writer te
 the tests load a cube, two adjacent cells, and a tetrahedron, refine their meshes, and run an evolution step.
 
 
+### Development checks and CI
+
+CI runs syntax checks, Python 3.9-3.12 unit tests, distribution metadata and isolated wheel-install checks, and
+three real Surface Evolver 2.70 cases. The engine archive and Action revisions are pinned. The unit matrix uses
+Ubuntu 22.04 so the declared Python 3.9 support remains testable.
+
+To require real-engine execution locally in PowerShell:
+
+```powershell
+$env:SEAPIPY_REQUIRE_EVOLVER = '1'
+python -m pytest tests/test_surface_evolver_integration.py -q --junitxml=reports/evolver.xml
+python scripts/check_engine_report.py reports/evolver.xml
+```
+
+An explicitly configured `EVOLVER_EXECUTABLE` must exist. The dedicated CI engine job fails when the engine is
+missing or any selected case is skipped. Input files and engine logs are retained in its diagnostic artifact.
+The `CI gate` check succeeds only when every job succeeds. Manual workflow runs accept an optional
+`failure_probe` input: setting it to true deliberately runs a failing temporary test to verify that gate.
+
 ### How to cite us
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.10809290.svg)](https://doi.org/10.5281/zenodo.10809290)
 This tool is also described in [bioRxiv](https://www.biorxiv.org/content/10.1101/2024.05.28.595800v1).
